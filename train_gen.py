@@ -1,0 +1,84 @@
+import argparse
+import random
+import torch
+import torch.nn as nn
+from torch.utils.data import Dataset, DataLoader
+
+from config import MODELS, WINDOW_SIZE, GAMMA, GEN_NUM_SAMPLES, GEN_STEPS, GEN_BATCH_SIZE, GEN_LR
+from models import EmbeddingNet, GeneratorFFN
+from utils import token_to_bin
+
+
+class GeneratorDataset(Dataset):
+    def __init__(self, num_samples: int, vocab_size: int, bit_number: int):
+        # assigning train red/green randomly to num_samples we are training on
+        half   = num_samples // 2
+        labels = [1.0] * half + [0.0] * (num_samples - half)
+        random.shuffle(labels)
+
+        self.bit_number = bit_number
+        self.data = []
+        for label in labels:
+            window = [random.randint(0, vocab_size - 1) for _ in range(WINDOW_SIZE)]
+            self.data.append((window, label))
+
+    def __len__(self) -> int:
+        return len(self.data)
+
+    def __getitem__(self, idx):
+        window, label = self.data[idx]
+        w_bin_vec = torch.stack([token_to_bin(t, self.bit_number) for t in window])  # (w, bit_number)
+        labels = torch.tensor(label, dtype=torch.float32)
+        return w_bin_vec, labels
+
+
+def train(model_name: str = "gpt2"):
+    cfg = MODELS[model_name]
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    embed_net = EmbeddingNet(input_dim=cfg.bit_number).to(device)
+    ffn = GeneratorFFN(window_size=WINDOW_SIZE).to(device)
+
+    optimizer = torch.optim.Adam(
+        list(embed_net.parameters()) + list(ffn.parameters()), lr=GEN_LR
+    )
+    bce = nn.BCEWithLogitsLoss()
+
+    # create train dataset (paper did 5k samples)
+    dataset = GeneratorDataset(GEN_NUM_SAMPLES, cfg.vocab_size, cfg.bit_number)
+    loader = DataLoader(dataset, batch_size=GEN_BATCH_SIZE, shuffle=True)
+
+    step = 0
+    while step < GEN_STEPS:
+        for w_bit_vecs, labels in loader:
+            if step >= GEN_STEPS:
+                break
+
+            w_bit_vecs, labels = w_bit_vecs.to(device), labels.to(device)   # w_bit_vecs is (batch, w, bit_number)
+            batch = w_bit_vecs.shape[0]
+
+            embeds = embed_net(w_bit_vecs.view(batch * WINDOW_SIZE, cfg.bit_number))  # (batch*w, 64)
+            embeds = embeds.view(batch, -1)  # (batch, w*64), get all of the embeddings
+            logit = ffn(embeds).squeeze(-1)  # (batch,), send all embeddings concat through ffn. output single number
+
+            # bce loss backprops through ffn and embed_net together
+            # calc loss using true label for (context, candidate) and what model thought
+            loss = bce(logit, labels)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+
+            step += 1
+            if step % 10 == 0:
+                print(f"step {step}/{GEN_STEPS}  loss={loss.item():.3f}")
+
+    torch.save(embed_net.state_dict(), f"embed_net_{model_name}.pt")
+    torch.save(ffn.state_dict(),       f"generator_ffn_{model_name}.pt")
+    print(f"saved embed_net_{model_name}.pt and generator_ffn_{model_name}.pt")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="gpt2", choices=list(MODELS.keys()))
+    args = parser.parse_args()
+    train(args.model)

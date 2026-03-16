@@ -2,12 +2,12 @@ import torch
 import torch.nn as nn
 
 
-class EmbeddingMLP(nn.Module):
+class EmbeddingNet(nn.Module):
     # maps binary token vector to 64 dim learned embedding
     # 5 layer mlp, relu between layers
     # learned during generator, frozen, and shared with detector
 
-    def __init__(self, input_dim: int = 16, embed_dim: int = 64):
+    def __init__(self, input_dim=16, embed_dim=64):
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(input_dim, embed_dim), nn.ReLU(),
@@ -26,7 +26,7 @@ class GeneratorFFN(nn.Module):
     # output: single logit
     # 3 linear layers
 
-    def __init__(self, window_size: int = 5, embed_dim: int = 64):
+    def __init__(self, window_size=5, embed_dim=64):
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(embed_dim * window_size, embed_dim), nn.ReLU(),
@@ -41,9 +41,9 @@ class GeneratorFFN(nn.Module):
  
 class LSTMDetector(nn.Module):
     # detects watermarks in a token sequence from entire input
-    # each token -> frozen EmbeddingMLP, then passed through lstm
+    # each token -> frozen EmbeddingNet, then passed through lstm
     # default is 2 layers, but paper also mentions using 5 layers
-    def __init__(self, embed_net: EmbeddingMLP, embed_dim: int = 64, hidden_dim: int = 128, num_layers=2):
+    def __init__(self, embed_net: EmbeddingNet, embed_dim=64, hidden_dim=128, num_layers=2):
         super().__init__()
         self.embed_net = embed_net
         for p in self.embed_net.parameters():
