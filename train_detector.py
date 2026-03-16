@@ -4,12 +4,10 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
-from config import MODELS, WINDOW_SIZE, Z_THRESHOLDS, DET_NUM_SAMPLES, DET_EPOCHS, DET_BATCH_SIZE, DET_LR
+from config import MODELS, WINDOW_SIZE, Z_THRESHOLDS, DET_NUM_SAMPLES, DET_EPOCHS, DET_BATCH_SIZE, DET_LR, SEQ_LEN
 from generator import WatermarkLogitsProcessor, load_generator
 from models import LSTMDetector
 from utils import token_to_bin, compute_z_score
-
-SEQ_LEN = 200  # tokens per training sequence
 
 
 def z_score_label(seq: list[int], processor: WatermarkLogitsProcessor, threshold: float) -> float:
@@ -34,51 +32,40 @@ def z_score_label(seq: list[int], processor: WatermarkLogitsProcessor, threshold
 
 class DetectorDataset(Dataset):
     def __init__(self, num_samples: int, processor: WatermarkLogitsProcessor, vocab_size: int, bit_number: int, threshold: float):
-        half = num_samples // 2
         self.bit_number = bit_number
         self.data = []
 
-
-        for _ in range(half):
-            # generate watermarked words for half of seq, assign label as watermarked
-            seq = self._gen_watermarked(processor, vocab_size)
+        # each sequence gets a random green_ratio in [0, 1]
+        # the z-score of the resulting sequence determines the label
+        # this gives the detector a richer training signal than binary watermarked/not
+        for i in range(num_samples):
+            green_ratio = random.random()
+            seq = self._gen_with_ratio(processor, vocab_size, green_ratio)
             label = z_score_label(seq, processor, threshold)
             self.data.append((seq, label))
 
-        # non watermarked tokens are uniformly random token ids
-        for _ in range(num_samples - half):
-            seq = [random.randint(0, vocab_size - 1) for _ in range(SEQ_LEN)]
-            label = z_score_label(seq, processor, threshold)
-            self.data.append((seq, label))
+            if (i + 1) % 10 == 0:
+                print(f"  {i+1}/{num_samples}  green_ratio={green_ratio:.2f}  label={label:.0f}")
 
-        # shuffle the red and green tokens, the data doesn't need to make sense to a human
-        # actually best that it is not real data, so the detector learns to classify based on watermark 
-        # pattern, not the actual semantics and any mappings from green tokens to watermarked
-        # or learn the semantics of a specific llm since we want this to generalize to many llm
         random.shuffle(self.data)
 
-    def _gen_watermarked(self, processor: WatermarkLogitsProcessor, vocab_size: int) -> list[int]:
-        seq = []
-        for _ in range(SEQ_LEN):
-            context = seq[-(WINDOW_SIZE - 1):]
-            # pad the context
-            if len(context) < WINDOW_SIZE - 1:
-                context = [0] * (WINDOW_SIZE - 1 - len(context)) + context
+    def _gen_with_ratio(self, processor: WatermarkLogitsProcessor, vocab_size: int, green_ratio: float) -> list[int]:
+        # generate a sequence where each token is green with probability green_ratio
+        # start with w-1 random tokens as context (matching author's approach)
+        seq = [random.randint(0, vocab_size - 1) for _ in range(WINDOW_SIZE - 1)]
 
-            # randomly pick a token from the entire vocab
-            # check if that token is green in the window
-            # if not, try again, until we get a green word
-            # then pass back the watermarked candidate
-            # should take ~2 tries on avg
+        for _ in range(SEQ_LEN - (WINDOW_SIZE - 1)):
+            context = seq[-(WINDOW_SIZE - 1):]
+            want_green = random.random() < green_ratio
+
             for _ in range(50):
                 candidate = random.randint(0, vocab_size - 1)
-                if processor._is_green(context, candidate):
+                if processor._is_green(context, candidate) == want_green:
                     seq.append(candidate)
                     break
-            # absolute fallback if all 50 fail.. just take random word, zscore will still be able to determine 
-            # if red/green based on other words in seq
             else:
                 seq.append(random.randint(0, vocab_size - 1))
+
         return seq
 
     def __len__(self) -> int:
@@ -108,6 +95,7 @@ def train(model_name: str = "gpt2"):
     print("generating detector training data...")
     dataset = DetectorDataset(DET_NUM_SAMPLES, processor, cfg.vocab_size, cfg.bit_number, threshold)
     loader = DataLoader(dataset, batch_size=DET_BATCH_SIZE, shuffle=True)
+    print("done generating detector training data")
 
     # embed_net is frozen inside LSTMDetector, only LSTM + last fc are trained
     detector = LSTMDetector(embed_net).to(device)

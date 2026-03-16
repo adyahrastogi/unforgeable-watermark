@@ -22,17 +22,32 @@ TOP_K       = 20    # candidates evaluated per generation step
 
 # training
 GEN_NUM_SAMPLES = 5000
-GEN_STEPS       = 500
+GEN_EPOCHS      = 300
 GEN_BATCH_SIZE  = 32
-GEN_LR          = 0.01
+GEN_LR          = 0.001
 
-DET_NUM_SAMPLES = 10000
+DET_NUM_SAMPLES = 300
 DET_EPOCHS      = 80
 DET_BATCH_SIZE  = 64
 DET_LR          = 0.01
+SEQ_LEN         = 200   # tokens per sequence (training and generation)
 
 # z-score threshold for labeling training data and inference
 Z_THRESHOLDS = {
     "gpt2": 1.0,
     "qwen": 1.0,
 }
+
+# huggingface model names
+HF_NAMES = {
+    "gpt2": "openai-community/gpt2",
+    "qwen": "Qwen/Qwen2.5-0.5B",
+}
+
+# paths
+LOCAL_LLM_DIR  = "llm-models"
+DATASET_PATHS  = {
+    "c4":      "benchmark-data/c4.json",
+    "dbpedia": "benchmark-data/dbpedia.json",
+}
+GENERATED_PATH = "benchmark-data/generated_{dataset}_{model}.json"

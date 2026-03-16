@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
-from config import MODELS, WINDOW_SIZE, GAMMA, GEN_NUM_SAMPLES, GEN_STEPS, GEN_BATCH_SIZE, GEN_LR
+from config import MODELS, WINDOW_SIZE, GAMMA, GEN_NUM_SAMPLES, GEN_EPOCHS, GEN_BATCH_SIZE, GEN_LR
 from models import EmbeddingNet, GeneratorFFN
 from utils import token_to_bin
 
@@ -48,12 +48,9 @@ def train(model_name: str = "gpt2"):
     dataset = GeneratorDataset(GEN_NUM_SAMPLES, cfg.vocab_size, cfg.bit_number)
     loader = DataLoader(dataset, batch_size=GEN_BATCH_SIZE, shuffle=True)
 
-    step = 0
-    while step < GEN_STEPS:
+    for epoch in range(GEN_EPOCHS):
+        total_loss = 0.0
         for w_bit_vecs, labels in loader:
-            if step >= GEN_STEPS:
-                break
-
             w_bit_vecs, labels = w_bit_vecs.to(device), labels.to(device)   # w_bit_vecs is (batch, w, bit_number)
             batch = w_bit_vecs.shape[0]
 
@@ -67,10 +64,10 @@ def train(model_name: str = "gpt2"):
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+            total_loss += loss.item()
 
-            step += 1
-            if step % 10 == 0:
-                print(f"step {step}/{GEN_STEPS}  loss={loss.item():.3f}")
+        if (epoch + 1) % 10 == 0:
+            print(f"epoch {epoch+1}/{GEN_EPOCHS}  loss={total_loss/len(loader):.3f}")
 
     torch.save(embed_net.state_dict(), f"embed_net_{model_name}.pt")
     torch.save(ffn.state_dict(),       f"generator_ffn_{model_name}.pt")
