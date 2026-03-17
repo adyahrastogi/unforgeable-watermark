@@ -26,17 +26,22 @@ GEN_EPOCHS      = 300
 GEN_BATCH_SIZE  = 32
 GEN_LR          = 0.001
 
-DET_NUM_SAMPLES = 300
-DET_EPOCHS      = 80
+DET_NUM_SAMPLES = 10000
+DET_EPOCHS      = 120
 DET_BATCH_SIZE  = 64
-DET_LR          = 0.01
+DET_LR          = 0.001
 SEQ_LEN         = 200   # tokens per sequence (training and generation)
 
-# z-score threshold for labeling training data and inference
+# z-score threshold for detector inference (public baseline)
 Z_THRESHOLDS = {
-    "gpt2": 1.0,
-    "qwen": 1.0,
+    "gpt2": 2.1,
+    "qwen": 2.0,
 }
+
+# z-score threshold for labeling detector training data
+# lower than inference threshold to get ~50/50 class balance
+# (achieved green ratios are lower than targets due to cyclic context mismatch)
+DET_LABEL_THRESHOLD = 1.0
 
 # huggingface model names
 HF_NAMES = {

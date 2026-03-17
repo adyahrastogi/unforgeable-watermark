@@ -62,21 +62,48 @@ def detect(text: str, tokenizer, detector: LSTMDetector, embed_net, ffn, model_n
     }
 
 
+def _metrics(tp, tn, fp, fn, n):
+    accuracy = (tp + tn) / n
+    fpr      = fp / (fp + tn) if (fp + tn) > 0 else 0.0  # false positive rate: predicted wm but wasn't
+    fnr      = fn / (fn + tp) if (fn + tp) > 0 else 0.0  # false negative rate: missed real watermark
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall    = tp / (tp + fn) if (tp + fn) > 0 else 0.0  # same as TPR
+    f1        = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+    return accuracy, fpr, fnr, f1
+
+
 def evaluate(texts: list[str], labels: list[int], tokenizer, detector, embed_net, ffn, model_name: str = "gpt2"):
     # evaluates detector on list of texts and prints accuracy for both LSTM and z-score key method
-    # 1 = watermark
-    # 0 = not watermarked
-    lstm_correct = 0
-    z_correct = 0
+    # 1 = watermark, 0 = not watermarked
+    lstm_tp = lstm_tn = lstm_fp = lstm_fn = 0
+    z_tp    = z_tn    = z_fp    = z_fn    = 0
 
     for text, label in zip(texts, labels):
         result = detect(text, tokenizer, detector, embed_net, ffn, model_name)
-        if int(result["lstm_watermarked"]) == label:
-            lstm_correct += 1
-        if int(result["z_watermarked"]) == label:
-            z_correct += 1
+
+        # LSTM
+        if result["lstm_watermarked"] and label == 1:     lstm_tp += 1
+        elif not result["lstm_watermarked"] and label == 0: lstm_tn += 1
+        elif result["lstm_watermarked"] and label == 0:    lstm_fp += 1
+        else:                                               lstm_fn += 1
+
+        # z-score
+        if result["z_watermarked"] and label == 1:       z_tp += 1
+        elif not result["z_watermarked"] and label == 0: z_tn += 1
+        elif result["z_watermarked"] and label == 0:     z_fp += 1
+        else:                                             z_fn += 1
 
     n = len(texts)
-    print(f"LSTM accuracy:    {lstm_correct}/{n}  ({100*lstm_correct/n:.1f}%)")
-    print(f"Z-score accuracy: {z_correct}/{n}  ({100*z_correct/n:.1f}%)")
-    return {"lstm_acc": lstm_correct / n, "z_acc": z_correct / n}
+    lstm_acc, lstm_fpr, lstm_fnr, lstm_f1 = _metrics(lstm_tp, lstm_tn, lstm_fp, lstm_fn, n)
+    z_acc,    z_fpr,    z_fnr,    z_f1    = _metrics(z_tp,    z_tn,    z_fp,    z_fn,    n)
+
+    print(f"{'':20} {'LSTM':>10} {'Z-score':>10}")
+    print(f"{'Accuracy':20} {lstm_acc:>10.1%} {z_acc:>10.1%}")
+    print(f"{'FPR':20} {lstm_fpr:>10.1%} {z_fpr:>10.1%}")
+    print(f"{'FNR':20} {lstm_fnr:>10.1%} {z_fnr:>10.1%}")
+    print(f"{'F1':20} {lstm_f1:>10.4f} {z_f1:>10.4f}")
+
+    return {
+        "lstm": {"acc": lstm_acc, "fpr": lstm_fpr, "fnr": lstm_fnr, "f1": lstm_f1},
+        "z":    {"acc": z_acc,    "fpr": z_fpr,    "fnr": z_fnr,    "f1": z_f1},
+    }
