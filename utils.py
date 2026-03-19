@@ -1,5 +1,32 @@
 import math
+import os
 import torch
+from transformers import AutoTokenizer, AutoModelForCausalLM
+
+from config import HF_NAMES, LOCAL_LLM_DIR
+
+
+def load_llm(model_name: str):
+    hf_name    = HF_NAMES[model_name]
+    local_path = os.path.join(LOCAL_LLM_DIR, model_name)
+
+    if os.path.isdir(local_path):
+        print(f"loading {model_name} from {local_path}")
+        tokenizer = AutoTokenizer.from_pretrained(local_path)
+        model     = AutoModelForCausalLM.from_pretrained(local_path, torch_dtype=torch.float32)
+    else:
+        print(f"{local_path} not found, downloading {hf_name}...")
+        tokenizer = AutoTokenizer.from_pretrained(hf_name)
+        model     = AutoModelForCausalLM.from_pretrained(hf_name, torch_dtype=torch.float32)
+        os.makedirs(local_path, exist_ok=True)
+        tokenizer.save_pretrained(local_path)
+        model.save_pretrained(local_path)
+        print(f"saved to {local_path}")
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model  = model.to(device)
+    return model, tokenizer
+
 
 # convert token into float tensor (shape defined by bits), with binary representation
 def token_to_bin(token_id, bits=16):
