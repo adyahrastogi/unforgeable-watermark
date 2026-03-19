@@ -3,7 +3,7 @@ import json
 
 from config import MODELS, DATASET_PATHS, GENERATED_PATH
 from utils import load_llm
-from detector import load_detector, evaluate
+from model.detector import load_detector, evaluate
 
 
 def run_evaluate(model_name: str, dataset: str):

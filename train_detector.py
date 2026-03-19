@@ -5,8 +5,8 @@ import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
 from config import MODELS, WINDOW_SIZE, Z_THRESHOLDS, DET_LABEL_THRESHOLD, DET_NUM_SAMPLES, DET_EPOCHS, DET_BATCH_SIZE, DET_LR, SEQ_LEN
-from generator import WatermarkLogitsProcessor, load_generator
-from models import LSTMDetector
+from model.generator import WatermarkLogitsProcessor, load_generator
+from model.models import LSTMDetector
 from utils import token_to_bin, compute_z_score
 
 

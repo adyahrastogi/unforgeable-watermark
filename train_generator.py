@@ -5,7 +5,7 @@ import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
 from config import MODELS, WINDOW_SIZE, GAMMA, GEN_NUM_SAMPLES, GEN_EPOCHS, GEN_BATCH_SIZE, GEN_LR
-from models import EmbeddingNet, GeneratorFFN
+from model.models import EmbeddingNet, GeneratorFFN
 from utils import token_to_bin
 
 

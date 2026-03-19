@@ -3,7 +3,7 @@ import json
 
 from config import MODELS, DATASET_PATHS, GENERATED_PATH, SEQ_LEN
 from utils import load_llm
-from generator import load_generator, generate
+from model.generator import load_generator, generate
 
 
 PROMPT_TOKENS = 30  # tokens used as prompt (matches authors)

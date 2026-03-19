@@ -1,8 +1,8 @@
 import torch
 
 from config import MODELS, WINDOW_SIZE, Z_THRESHOLDS
-from generator import WatermarkLogitsProcessor, load_generator
-from models import LSTMDetector
+from model.generator import WatermarkLogitsProcessor, load_generator
+from model.models import LSTMDetector
 from utils import token_to_bin, compute_z_score
 
 

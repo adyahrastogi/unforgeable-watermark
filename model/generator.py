@@ -2,7 +2,7 @@ import torch
 from transformers import LogitsProcessor, LogitsProcessorList
 
 from config import MODELS, WINDOW_SIZE, DELTA, TOP_K
-from models import EmbeddingNet, GeneratorFFN
+from model.models import EmbeddingNet, GeneratorFFN
 from utils import token_to_bin
 
 
