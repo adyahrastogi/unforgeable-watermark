@@ -1,7 +1,7 @@
 import argparse
 import json
+import yaml
 
-from config import MODELS, DATASET_PATHS, GENERATED_PATH, SEQ_LEN
 from utils import load_llm
 from model.generator import load_generator, generate
 
@@ -9,9 +9,10 @@ from model.generator import load_generator, generate
 PROMPT_TOKENS = 30  # tokens used as prompt (matches authors)
 
 
-def load_entries(dataset: str, n: int, tokenizer) -> list[dict]:
+def load_entries(dataset: str, n: int, tokenizer, cfg: dict) -> list[dict]:
     """Load entries that are long enough, returning prompt tokens and full text tokens."""
-    path    = DATASET_PATHS[dataset]
+    path    = cfg["paths"]["datasets"][dataset]
+    seq_len = cfg["watermark"]["seq_len"]
     entries = []
     with open(path) as f:
         for line in f:
@@ -22,20 +23,20 @@ def load_entries(dataset: str, n: int, tokenizer) -> list[dict]:
                 continue
             entries.append({
                 "prompt_ids":    token_ids[:PROMPT_TOKENS],
-                "unwatermarked": token_ids[PROMPT_TOKENS:PROMPT_TOKENS + SEQ_LEN],  # real human text
+                "unwatermarked": token_ids[PROMPT_TOKENS:PROMPT_TOKENS + seq_len],  # real human text
             })
             if len(entries) == n:
                 break
     return entries
 
 
-def run_generate(model_name: str, dataset: str, n: int):
-    print(f"loading {model_name}...")
-    model, tokenizer = load_llm(model_name)
-    embed_net, ffn   = load_generator(model_name)
-    device           = next(model.parameters()).device
+def run_generate(cfg: dict, dataset: str, n: int):
+    name = cfg["model"]["name"]
+    print(f"loading {name}...")
+    model, tokenizer = load_llm(cfg)
+    embed_net, ffn   = load_generator(cfg)
 
-    entries = load_entries(dataset, n, tokenizer)
+    entries = load_entries(dataset, n, tokenizer, cfg)
     results = []
 
     print(f"generating {len(entries)} watermarked + {len(entries)} non-watermarked texts from {dataset}...")
@@ -44,7 +45,7 @@ def run_generate(model_name: str, dataset: str, n: int):
 
         # watermarked: generate from the prompt using the watermark processor
         prompt_text = tokenizer.decode(prompt_ids, skip_special_tokens=True)
-        wm_text     = generate(prompt_text, model, tokenizer, embed_net, ffn, model_name)
+        wm_text     = generate(prompt_text, model, tokenizer, embed_net, ffn, cfg)
         results.append({"text": wm_text, "watermarked": True})
 
         # non-watermarked: use real human text from the dataset (slice after the prompt)
@@ -54,7 +55,7 @@ def run_generate(model_name: str, dataset: str, n: int):
         if (i + 1) % 10 == 0:
             print(f"  {i+1}/{len(entries)} done")
 
-    out_path = GENERATED_PATH.format(dataset=dataset, model=model_name)
+    out_path = cfg["paths"]["generated_path"].format(dataset=dataset, model=name)
     with open(out_path, "w") as f:
         for r in results:
             f.write(json.dumps(r) + "\n")
@@ -63,9 +64,10 @@ def run_generate(model_name: str, dataset: str, n: int):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model",   default="gpt2", choices=list(MODELS.keys()))
-    parser.add_argument("--dataset", default="c4",   choices=list(DATASET_PATHS.keys()))
+    parser.add_argument("--config",  default="config/gpt2.yaml")
+    parser.add_argument("--dataset", default="c4")
     parser.add_argument("--n",       default=100, type=int, help="number of prompts to generate from")
     args = parser.parse_args()
 
-    run_generate(args.model, args.dataset, args.n)
+    cfg = yaml.safe_load(open(args.config))
+    run_generate(cfg, args.dataset, args.n)

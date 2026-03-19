@@ -1,18 +1,18 @@
 # unforgeable-watermark
-Reproduction of: An Unforgeable Publicly Verifiable Watermark for Large Language Models (ICLR '24). 
+Reproduction of: An Unforgeable Publicly Verifiable Watermark for Large Language Models (ICLR '24).
 
 [Arxiv link to paper](https://arxiv.org/pdf/2307.16230)
 
 
 Usage:
 
-Default model is `gpt2`. 
-Use `--model <qwen or gpt2>` to change the LLM.
+Default config is `config/gpt2.yaml`.
+Use `--config <path>` to change the LLM (e.g. `--config config/qwen3.5.yaml`).
 
-Default benchmark is `c4`, use `--dataset dbpedia` to test on dbpedia instead of c4. 
+Default benchmark is `c4`, use `--dataset dbpedia` to test on dbpedia instead of c4.
 Use the `--n <number of benchmark texts to test on>`
 
-Navigate to `config.py` to add model support and change any hyperparameters and amount of detector training data.
+Edit `config/gpt2.yaml` or `config/qwen.yaml` to change hyperparameters and training settings.
 Training the watermark generator:
 
   `python train_generator.py`

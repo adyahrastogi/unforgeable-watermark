@@ -3,12 +3,11 @@ import os
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
-from config import HF_NAMES, LOCAL_LLM_DIR
 
-
-def load_llm(model_name: str):
-    hf_name    = HF_NAMES[model_name]
-    local_path = os.path.join(LOCAL_LLM_DIR, model_name)
+def load_llm(cfg: dict):
+    hf_name    = cfg["model"]["hf_name"]
+    model_name = cfg["model"]["name"]
+    local_path = os.path.join(cfg["paths"]["local_llm_dir"], model_name)
 
     if os.path.isdir(local_path):
         print(f"loading {model_name} from {local_path}")

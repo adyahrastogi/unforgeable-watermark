@@ -1,7 +1,6 @@
 import torch
 from transformers import LogitsProcessor, LogitsProcessorList
 
-from config import MODELS, WINDOW_SIZE, DELTA, TOP_K
 from model.models import EmbeddingNet, GeneratorFFN
 from utils import token_to_bin
 
@@ -13,9 +12,9 @@ class WatermarkLogitsProcessor(LogitsProcessor):
         ffn: GeneratorFFN,
         eos_token: int,
         bit_number: int,
-        window_size: int = WINDOW_SIZE,
-        delta: float = DELTA,
-        top_k: int = TOP_K,
+        window_size: int,
+        delta: float,
+        top_k: int,
     ):
         self.embed_net   = embed_net
         self.ffn         = ffn
@@ -63,7 +62,7 @@ class WatermarkLogitsProcessor(LogitsProcessor):
             if len(context) < self.window_size - 1:
                 context = [0] * (self.window_size - 1 - len(context)) + context
 
-            # get top k candidates that are most likely next 
+            # get top k candidates that are most likely next
             _, top_k_ids = torch.topk(scores[b], self.top_k)
             for token_id in top_k_ids.tolist():
                 if self._is_green(context, token_id):
@@ -72,15 +71,18 @@ class WatermarkLogitsProcessor(LogitsProcessor):
         return scores
 
 
-def load_generator(model_name: str = "gpt2", device=None):
+def load_generator(cfg: dict, device=None):
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    cfg = MODELS[model_name]
 
-    embed_net = EmbeddingNet(input_dim=cfg.bit_number).to(device)
-    ffn       = GeneratorFFN(window_size=WINDOW_SIZE).to(device)
-    embed_net.load_state_dict(torch.load(f"embed_net_{model_name}.pt",       map_location=device))
-    ffn.load_state_dict(torch.load(      f"generator_ffn_{model_name}.pt",   map_location=device))
+    name       = cfg["model"]["name"]
+    bit_number = cfg["model"]["bit_number"]
+    window_size = cfg["watermark"]["window_size"]
+
+    embed_net = EmbeddingNet(input_dim=bit_number).to(device)
+    ffn       = GeneratorFFN(window_size=window_size).to(device)
+    embed_net.load_state_dict(torch.load(f"embed_net_{name}.pt",       map_location=device))
+    ffn.load_state_dict(torch.load(      f"generator_ffn_{name}.pt",   map_location=device))
 
     return embed_net, ffn
 
@@ -91,24 +93,27 @@ def generate(
     tokenizer,
     embed_net: EmbeddingNet,
     ffn: GeneratorFFN,
-    model_name: str = "gpt2",
+    cfg: dict,
     max_new_tokens: int = 200,
 ):
-    cfg    = MODELS[model_name]
+    wm   = cfg["watermark"]
     device = next(model.parameters()).device
     inputs = tokenizer(prompt, return_tensors="pt").to(device)
 
     processor = WatermarkLogitsProcessor(
         embed_net, ffn,
-        eos_token=cfg.eos_token,
-        bit_number=cfg.bit_number,
+        eos_token=cfg["model"]["eos_token"],
+        bit_number=cfg["model"]["bit_number"],
+        window_size=wm["window_size"],
+        delta=wm["delta"],
+        top_k=wm["top_k"],
     )
 
     output_ids = model.generate(
         **inputs,
         max_new_tokens=max_new_tokens,
         do_sample=True,
-        top_k=TOP_K,
+        top_k=wm["top_k"],
         logits_processor=LogitsProcessorList([processor]),
     )
 

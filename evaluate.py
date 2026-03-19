@@ -1,13 +1,14 @@
 import argparse
 import json
+import yaml
 
-from config import MODELS, DATASET_PATHS, GENERATED_PATH
 from utils import load_llm
 from model.detector import load_detector, evaluate
 
 
-def run_evaluate(model_name: str, dataset: str):
-    in_path = GENERATED_PATH.format(dataset=dataset, model=model_name)
+def run_evaluate(cfg: dict, dataset: str):
+    name    = cfg["model"]["name"]
+    in_path = cfg["paths"]["generated_path"].format(dataset=dataset, model=name)
     print(f"loading generated texts from {in_path}...")
 
     texts, labels = [], []
@@ -17,17 +18,18 @@ def run_evaluate(model_name: str, dataset: str):
             texts.append(entry["text"])
             labels.append(1 if entry["watermarked"] else 0)
 
-    _, tokenizer = load_llm(model_name)
-    detector, embed_net, ffn = load_detector(model_name)
+    _, tokenizer = load_llm(cfg)
+    detector, embed_net, ffn = load_detector(cfg)
 
     print(f"\nevaluating on {dataset} ({len(texts)} texts)...")
-    evaluate(texts, labels, tokenizer, detector, embed_net, ffn, model_name)
+    evaluate(texts, labels, tokenizer, detector, embed_net, ffn, cfg)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model",   default="gpt2", choices=list(MODELS.keys()))
-    parser.add_argument("--dataset", default="c4",   choices=list(DATASET_PATHS.keys()))
+    parser.add_argument("--config",  default="config/gpt2.yaml")
+    parser.add_argument("--dataset", default="c4")
     args = parser.parse_args()
 
-    run_evaluate(args.model, args.dataset)
+    cfg = yaml.safe_load(open(args.config))
+    run_evaluate(cfg, args.dataset)
