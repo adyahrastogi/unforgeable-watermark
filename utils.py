@@ -37,7 +37,7 @@ def token_to_bin(token_id, bits=16):
 # compute z-score
 def compute_z_score(green_count, t, g=0.5):
     # t = total tokens
-    # g = gamma, proportion of watermarked tokens, default 50%
+    # g = gamma, hardcoded at 0.5 (50/50 green/red split from paired training)
     sigma = 0.01 # variance in actual generator, TODO: figure out actual value
     expected = g * t
     denom = math.sqrt(g * (1 - g) * t + sigma**2 * t)

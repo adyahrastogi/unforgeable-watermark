@@ -12,16 +12,18 @@ from utils import token_to_bin
 
 class GeneratorDataset(Dataset):
     def __init__(self, num_samples: int, vocab_size: int, bit_number: int, window_size: int):
-        # assigning train red/green randomly to num_samples we are training on
-        half   = num_samples // 2
-        labels = [1.0] * half + [0.0] * (num_samples - half)
-        random.shuffle(labels)
-
+        # num_samples = number of pairs; each pair shares a context but differs in candidate token
+        # one candidate is labeled green (1), the other red (0) — hardcodes gamma to 0.5
         self.bit_number = bit_number
         self.data = []
-        for label in labels:
-            window = [random.randint(0, vocab_size - 1) for _ in range(window_size)]
-            self.data.append((window, label))
+        for _ in range(num_samples):
+            context = [random.randint(0, vocab_size - 1) for _ in range(window_size - 1)]
+            cand_green = random.randint(0, vocab_size - 1)
+            cand_red = random.randint(0, vocab_size - 1)
+            while cand_red == cand_green:
+                cand_red = random.randint(0, vocab_size - 1)
+            self.data.append((context + [cand_green], 1.0))
+            self.data.append((context + [cand_red],   0.0))
 
     def __len__(self) -> int:
         return len(self.data)
