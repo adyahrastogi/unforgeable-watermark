@@ -27,6 +27,7 @@ training:
     label_threshold: 1.0
 
 paths:
+  output_dir: "output"
   local_llm_dir: "llm-models"
   datasets:
     c4: "benchmark-data/c4.json"

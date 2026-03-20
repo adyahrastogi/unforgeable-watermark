@@ -1,3 +1,4 @@
+import os
 import torch
 from transformers import LogitsProcessor, LogitsProcessorList
 
@@ -81,8 +82,9 @@ def load_generator(cfg: dict, device=None):
 
     embed_net = EmbeddingNet(input_dim=bit_number).to(device)
     ffn       = GeneratorFFN(window_size=window_size).to(device)
-    embed_net.load_state_dict(torch.load(f"embed_net_{name}.pt",       map_location=device))
-    ffn.load_state_dict(torch.load(      f"generator_ffn_{name}.pt",   map_location=device))
+    out_dir = os.path.join(cfg["paths"]["output_dir"], name)
+    embed_net.load_state_dict(torch.load(os.path.join(out_dir, "embed_net.pt"),       map_location=device))
+    ffn.load_state_dict(torch.load(      os.path.join(out_dir, "generator_ffn.pt"),   map_location=device))
 
     return embed_net, ffn
 

@@ -1,3 +1,4 @@
+import os
 import torch
 
 from model.generator import WatermarkLogitsProcessor, load_generator
@@ -13,7 +14,8 @@ def load_detector(cfg: dict, device=None):
 
     name = cfg["model"]["name"]
     detector = LSTMDetector(embed_net).to(device)
-    detector.load_state_dict(torch.load(f"detector_{name}.pt", map_location=device))
+    out_dir = os.path.join(cfg["paths"]["output_dir"], name)
+    detector.load_state_dict(torch.load(os.path.join(out_dir, "detector.pt"), map_location=device))
     detector.eval()
 
     # returns ffn too so zscore detection can reuse same processor

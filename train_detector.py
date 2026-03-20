@@ -1,4 +1,5 @@
 import argparse
+import os
 import random
 import yaml
 import torch
@@ -147,8 +148,10 @@ def train(cfg: dict):
         if (epoch + 1) % 10 == 0:
             print(f"epoch {epoch+1}/{epochs}  loss={total_loss/len(loader):.3f}")
 
-    torch.save(detector.state_dict(), f"detector_{name}.pt")
-    print(f"saved detector_{name}.pt")
+    out_dir = os.path.join(cfg["paths"]["output_dir"], name)
+    os.makedirs(out_dir, exist_ok=True)
+    torch.save(detector.state_dict(), os.path.join(out_dir, "detector.pt"))
+    print(f"saved detector.pt to {out_dir}")
 
 
 if __name__ == "__main__":

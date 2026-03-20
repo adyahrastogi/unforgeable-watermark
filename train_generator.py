@@ -1,4 +1,5 @@
 import argparse
+import os
 import random
 import yaml
 import torch
@@ -78,9 +79,11 @@ def train(cfg: dict):
         if (epoch + 1) % 10 == 0:
             print(f"epoch {epoch+1}/{epochs}  loss={total_loss/len(loader):.3f}")
 
-    torch.save(embed_net.state_dict(), f"embed_net_{name}.pt")
-    torch.save(ffn.state_dict(),       f"generator_ffn_{name}.pt")
-    print(f"saved embed_net_{name}.pt and generator_ffn_{name}.pt")
+    out_dir = os.path.join(cfg["paths"]["output_dir"], name)
+    os.makedirs(out_dir, exist_ok=True)
+    torch.save(embed_net.state_dict(), os.path.join(out_dir, "embed_net.pt"))
+    torch.save(ffn.state_dict(),       os.path.join(out_dir, "generator_ffn.pt"))
+    print(f"saved embed_net.pt and generator_ffn.pt to {out_dir}")
 
 
 if __name__ == "__main__":
