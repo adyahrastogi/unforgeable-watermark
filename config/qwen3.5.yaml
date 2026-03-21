@@ -4,7 +4,7 @@ model:
   eos_token: 248044
   bit_number: 18
   hf_name: "Qwen/Qwen3.5-0.8B"
-  z_threshold: 2.0
+  z_threshold: 3.0
 
 watermark:
   window_size: 5
@@ -14,7 +14,7 @@ watermark:
 
 training:
   generator:
-    num_samples: 5000
+    num_samples: 4000
     epochs: 300
     batch_size: 32
     lr: 0.001
@@ -22,8 +22,8 @@ training:
     num_samples: 10000
     epochs: 120
     batch_size: 64
-    lr: 0.001
-    label_threshold: 1.0
+    lr: 0.0005
+    label_threshold: 3.0
 
 paths:
   output_dir: "output"

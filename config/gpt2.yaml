@@ -4,7 +4,7 @@ model:
   eos_token: 50256
   bit_number: 16
   hf_name: "openai-community/gpt2"
-  z_threshold: 2.1
+  z_threshold: 4
 
 watermark:
   window_size: 5
@@ -14,16 +14,16 @@ watermark:
 
 training:
   generator:
-    num_samples: 5000
+    num_samples: 2000
     epochs: 300
     batch_size: 32
     lr: 0.001
   detector:
     num_samples: 10000
-    epochs: 120
+    epochs: 80
     batch_size: 64
-    lr: 0.001
-    label_threshold: 1.0
+    lr: 0.0005
+    label_threshold: 4
 
 paths:
   output_dir: "output"
