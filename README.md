@@ -28,3 +28,22 @@ Generating real text with the specified model with the watermark (100 samples), 
 Evaluate results on generated dataset of watermarked + original (non-watermarked) text:
 
   `python evaluate.py --dataset c4`
+
+## Results
+
+GPT2
+| Metric   | LSTM   | Z-score |
+|----------|--------|---------|
+| Accuracy | 99.0%  | 99.0%   |
+| FPR      | 1.0%   | 1.0%    |
+| FNR      | 1.0%   | 0.0%    |
+| F1       | 0.9900 | 0.9950  |
+
+Qwen3.5
+
+| Metric   | LSTM   | Z-score |
+|----------|--------|---------|
+| Accuracy | 87.0%  | 98.5%   |
+| FPR      | 26.0%  | 2.0%     |
+| FNR      | 0.0%   | 1.0%    |
+| F1       | 0.8850 | 0.9850   |
