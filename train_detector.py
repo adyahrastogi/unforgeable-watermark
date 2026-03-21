@@ -14,18 +14,26 @@ from utils import token_to_bin, compute_z_score
 def z_score_label(seq: list[int], processor: WatermarkLogitsProcessor, window_size: int, threshold: float) -> float:
 
     # compute z score for sequence
-    # cyclic document method from paper:  for the first w-1 tokens that lack full context,
-    # wrap around and use the tail of the sequence as context
+    # zero-pad initial tokens that lack full context (matches watermark processor behavior)
     # returns 1 if z > threshold, else 0
 
     n = len(seq)
-    green_count = 0
-    for i in range(n):
-        # cyclic context: index backwards, wrap around seq
-        context = [seq[(i - (window_size - 1) + j) % n] for j in range(window_size - 1)]
+    device = next(processor.embed_net.parameters()).device
 
-        if processor._is_green(context, seq[i]):
-            green_count += 1
+    # build all n windows of length window_size, zero-padding for initial tokens
+    windows = []
+    for i in range(n):
+        context = seq[max(0, i - (window_size - 1)):i]
+        if len(context) < window_size - 1:
+            context = [0] * (window_size - 1 - len(context)) + context
+        windows.extend(context + [seq[i]])
+
+    # convert all tokens to binary and embed in one batched pass
+    with torch.no_grad():
+        x = torch.stack([token_to_bin(t, processor.bit_number) for t in windows]).to(device)  # (n*w, bit_number)
+        embeds = processor.embed_net(x)       # (n*w, 64)
+        embeds = embeds.view(n, -1)           # (n, w*64)
+        green_count = (torch.sigmoid(processor.ffn(embeds)).squeeze(-1) > 0.5).sum().item()
 
     z = compute_z_score(green_count, n)
     return 1.0 if z > threshold else 0.0
